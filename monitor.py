@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
@@ -12,13 +13,36 @@ URLS = [
     "https://www.imago.cz/pokemon-tcg-30th-celebration-elite-trainer-box",
     "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-ultra-premium-collection-day",
     "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-ultra-premium-collection-night",
-    "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-poster-collection",
+    "https://www.vesely-drak.sk/produkty/pokemon-elite-trainer-box/17298-pokemon-ascended-heroes-elite-trainer-box-dragonite/",
+    "https://www.xzone.cz/karetni-hra-pokemon-tcg-mega-evolution-delta-reign-booster-bundle-6-boosteru",
+    "https://www.chaotit.cz/pokemon-tcg-30th-celebration-elite-trainer-box/",
+    "https://cernyrytir.cz/merch/detail/47517394-b620-4713-8389-ce5779d94441",
+    "https://www.pantarhei.sk/690371-pokemon-tcg-30th-celebration-elite-trainer-box",
+    "https://www.obchodjotunheim.cz/pokemon/pokemon-tcg--30th-celeblation-etb/",
 ]
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept-Language": "cs-CZ,cs;q=0.9,sk;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "sk-SK,sk;q=0.9,cs;q=0.8,en;q=0.7",
+    "Referer": "https://www.google.com/",
 }
+
+SHOP_NAMES = {
+    "imago.cz": "Imago.cz",
+    "tolarie.cz": "Tolarie.cz",
+    "vesely-drak.sk": "Veselý Drak",
+    "xzone.cz": "Xzone.cz",
+    "chaotit.cz": "Chaotit.cz",
+    "cernyrytir.cz": "Černý Rytíř",
+    "pantarhei.sk": "Panta Rhei",
+    "obchodjotunheim.cz": "Obchod Jotunheim",
+}
+
+
+def get_shop_name(url):
+    host = urlparse(url).netloc.lower().replace("www.", "")
+    return SHOP_NAMES.get(host, host)
 
 
 def load_state():
@@ -41,7 +65,7 @@ def parse_product(html, url):
     in_stock = None
     price_text = "Nezistená"
 
-    # 1. Kontrola štruktúrovaných dát (JSON-LD Product)
+    # 1. Štruktúrované dáta (JSON-LD Product)
     for script in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(script.string or "")
@@ -58,38 +82,65 @@ def parse_product(html, url):
                         in_stock = False
 
                     price = offers.get("price")
-                    curr = offers.get("priceCurrency", "Kč")
+                    curr = offers.get("priceCurrency", "")
                     if price:
-                        price_text = f"{price} {curr}"
+                        price_text = f"{price} {curr}".strip()
         except Exception:
             continue
 
-    # 2. Kontrola hlavného bloku produktu (odrežeme súvisiace produkty naspodku)
+    # 2. Hlavný blok produktu (odrežeme súvisiace/odporúčané produkty naspodku)
     main_html = re.split(
-        r"Mohlo by tě taky bavit|Související|Podobné produkty|Doporučujeme",
+        r"Mohlo by tě taky bavit|Související|Podobné produkty|Doporučujeme|Doporučené|Mohlo by vás zaujímať|Súvisiace|Odporúčame|Zákazníci tiež kúpili",
         html,
         flags=re.IGNORECASE,
     )[0]
     main_text = BeautifulSoup(main_html, "html.parser").get_text(" ", strip=True).lower()
     main_text = main_text.replace("\xa0", " ")
 
-    # Poistka proti falošným hláseniam (ak na stránke svieti vypredané / hlídací pes)
-    if any(phrase in main_text for phrase in ["není skladem", "vyprodáno", "hlídat dostupnost"]):
-        in_stock = False
-    elif in_stock is None:
-        in_stock = "do košíku" in main_text
+    # Špeciálna logika pre Černý Rytíř (rozlišuje e-shop vs. kamennú predajňu)
+    if "cernyrytir.cz" in url:
+        if "skladem na eshopu" in main_text and "není skladem na eshopu" not in main_text:
+            in_stock = True
+        else:
+            in_stock = False
+    else:
+        unavailable_phrases = [
+            "není skladem",
+            "nie je skladom",
+            "nie je na sklade",
+            "vyprodáno",
+            "vypredané",
+            "hlídat dostupnost",
+            "strážiť dostupnosť",
+            "momentálně nedostupné",
+            "momentálne nedostupné",
+            "na dotaz",
+            "předobjednávka",
+            "predobjednávka",
+        ]
+        buy_phrases = ["do košíku", "do košíka", "koupit", "kúpiť"]
 
+        if any(phrase in main_text for phrase in unavailable_phrases):
+            in_stock = False
+        elif in_stock is None:
+            in_stock = any(phrase in main_text for phrase in buy_phrases)
+
+    # Záložné čítanie ceny (Kč aj €)
     if price_text == "Nezistená":
-        m = re.search(r"(\d[\d\s]*\d|\d+)\s*Kč", main_text, re.IGNORECASE)
-        if m:
-            clean_price = re.sub(r"\s+", " ", m.group(1)).strip()
+        m_eur = re.search(r"(\d[\d\s]*[.,]\d{2}|\d[\d\s]*)\s*€", main_text)
+        m_czk = re.search(r"(\d[\d\s]*\d|\d+)\s*Kč", main_text, re.IGNORECASE)
+        if m_eur:
+            clean_price = re.sub(r"\s+", " ", m_eur.group(1)).strip()
+            price_text = f"{clean_price} €"
+        elif m_czk:
+            clean_price = re.sub(r"\s+", " ", m_czk.group(1)).strip()
             price_text = f"{clean_price} Kč"
 
     return title, in_stock, price_text
 
 
 def send_discord_alert(title, url, price):
-    shop = "Imago.cz" if "imago.cz" in url else "Tolarie.cz"
+    shop = get_shop_name(url)
     payload = {
         "content": f"🚨 **NASKLADNENÉ ({shop})!** {title}",
         "embeds": [
@@ -119,7 +170,7 @@ def main():
             title, in_stock, price = parse_product(resp.text, url)
             was_in_stock = state.get(url, False)
 
-            print(f"[{'SKLADOM' if in_stock else 'VYPREDANÉ'}] {title} ({price})")
+            print(f"[{'SKLADOM' if in_stock else 'VYPREDANÉ'}] ({get_shop_name(url)}) {title} ({price})")
 
             if in_stock and not was_in_stock:
                 send_discord_alert(title, url, price)
