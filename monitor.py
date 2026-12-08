@@ -19,6 +19,13 @@ URLS = [
     "https://cernyrytir.cz/merch/detail/47517394-b620-4713-8389-ce5779d94441",
     "https://www.pantarhei.sk/690371-pokemon-tcg-30th-celebration-elite-trainer-box",
     "https://www.obchodjotunheim.cz/pokemon/pokemon-tcg--30th-celeblation-etb/",
+    "https://www.ihrysko.sk/pokemon-ascended-heroes-elite-trainer-box-dragonite-p121137",
+    "https://www.ihrysko.sk/pokemon-30th-celebration-elite-trainer-box-p122315",
+    "https://www.ihrysko.sk/pokemon-30th-celebration-ultra-premium-collection-day-espeon-p122331",
+    "https://www.ihrysko.sk/pokemon-30th-celebration-ultra-premium-collection-night-umbreon-p122332",
+    "https://www.nekonecno.sk/pokemon-tcg-scarlet-violet-151-booster-bundle/",
+    "https://www.nekonecno.sk/pokemon-tcg-scarlet-violet-151-binder-collection/",
+    "https://www.nekonecno.sk/pokemon-tcg-30th-celebration-elite-trainer-box/",
 ]
 
 HEADERS = {
@@ -37,6 +44,8 @@ SHOP_NAMES = {
     "cernyrytir.cz": "Černý Rytíř",
     "pantarhei.sk": "Panta Rhei",
     "obchodjotunheim.cz": "Obchod Jotunheim",
+    "ihrysko.sk": "iHRYsko.sk",
+    "nekonecno.sk": "Nekonečno.sk",
 }
 
 
@@ -114,7 +123,12 @@ def parse_product(html, url):
             "strážiť dostupnosť",
             "momentálně nedostupné",
             "momentálne nedostupné",
+            "dlhodobo nedostupné",
+            "dlouhodobě nedostupné",
             "na dotaz",
+            "očakávame",
+            "očekáváme",
+            "objednáme pre vás",
             "předobjednávka",
             "predobjednávka",
         ]
