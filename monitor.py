@@ -12,6 +12,7 @@ URLS = [
     "https://www.imago.cz/pokemon-tcg-30th-celebration-elite-trainer-box",
     "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-ultra-premium-collection-day",
     "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-ultra-premium-collection-night",
+    "https://www.tolarie.cz/koupit_produkty/katalog/pokemon-30th-celebration-poster-collection",
 ]
 
 HEADERS = {
